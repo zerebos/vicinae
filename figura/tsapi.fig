@@ -21,6 +21,7 @@ service Application {
   fn open(target: string, appId?: string) => void;
   fn getDefault(target: string) => Application;
   fn showInFileBrowser(target: string, select: bool) => void;
+  fn selectedFileBrowserItems() => string[];
   fn runInTerminal(opts: RunInTerminalPayload) => bool;
 };
 

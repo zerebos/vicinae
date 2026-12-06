@@ -73,6 +73,7 @@ public:
   std::shared_ptr<AbstractApplication> findDefaultOpener(const QString &target) const;
   std::shared_ptr<AbstractApplication> findDefaultOpenerForMime(const QString &mime) const;
   bool showInFileBrowser(const std::filesystem::path &path, bool select) const;
+  std::optional<std::vector<std::filesystem::path>> selectedFileBrowserItems(const QString &windowId) const;
   bool openLocation(const AbstractApplication &app) const;
   bool canUninstall(const AbstractApplication &app) const;
   bool uninstall(const AbstractApplication &app);

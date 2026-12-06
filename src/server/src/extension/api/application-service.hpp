@@ -1,13 +1,14 @@
 #pragma once
 #include "generated/tsapi.hpp"
 #include "services/app-service/app-service.hpp"
+#include "services/window-manager/window-manager.hpp"
 
 class ExtApplicationService : public tsapi::AbstractApplication {
   using Void = tsapi::Result<void>;
 
 public:
-  ExtApplicationService(tsapi::RpcTransport &transport, AppService &appDb)
-      : tsapi::AbstractApplication(transport), m_appDb(appDb) {}
+  ExtApplicationService(tsapi::RpcTransport &transport, AppService &appDb, WindowManager &windows)
+      : tsapi::AbstractApplication(transport), m_appDb(appDb), m_windows(windows) {}
 
   tsapi::Result<std::vector<tsapi::Application>>::Future list(std::optional<std::string> target) override {
     auto apps = target ? m_appDb.findOpeners(QString::fromStdString(*target)) : m_appDb.list();
@@ -45,6 +46,25 @@ public:
     return Void::ok();
   }
 
+  tsapi::Result<std::vector<std::string>>::Future selectedFileBrowserItems() override {
+    using Paths = tsapi::Result<std::vector<std::string>>;
+
+    // while the launcher holds the foreground, this is the window the user came from
+    auto window = m_windows.getFocusedWindow();
+    if (!window) return Paths::fail("No file browser window is active");
+
+    auto selection = m_appDb.selectedFileBrowserItems(window->id());
+    if (!selection) return Paths::fail("No file browser window is active");
+
+    std::vector<std::string> paths;
+    paths.reserve(selection->size());
+    for (const auto &path : *selection) {
+      paths.emplace_back(pathToUtf8(path));
+    }
+
+    return Paths::ok(std::move(paths));
+  }
+
   tsapi::Result<bool>::Future runInTerminal(tsapi::RunInTerminalPayload opts) override {
     LaunchTerminalCommandOptions termOpts;
     std::vector<QString> cmdline;
@@ -63,6 +83,15 @@ public:
   }
 
 private:
+  // the extension expects UTF-8, and `path.string()` returns the ANSI code page on Windows
+  static std::string pathToUtf8(const std::filesystem::path &path) {
+#ifdef Q_OS_WIN
+    return QString::fromStdWString(path.wstring()).toStdString();
+#else
+    return path.string();
+#endif
+  }
+
   static tsapi::Application appToTsapi(const ::AbstractApplication &app) {
     return {.id = app.id().toStdString(),
             .name = app.displayName().toStdString(),
@@ -71,4 +100,5 @@ private:
   }
 
   AppService &m_appDb;
+  WindowManager &m_windows;
 };

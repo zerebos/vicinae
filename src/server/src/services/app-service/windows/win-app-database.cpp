@@ -11,6 +11,7 @@
 #include <shellapi.h>
 #include <shlwapi.h>
 #include <shobjidl_core.h>
+#include <exdisp.h>
 #include <propsys.h>
 #include <initguid.h> // defines the BHID_*/PKEY_* GUIDs below in this TU
 #include <shlguid.h>
@@ -1171,6 +1172,81 @@ bool WindowsAppDatabase::showInFileBrowser(const fs::path &path, bool select) co
 
   // the shell resolves the Directory association itself, so the user's file manager is honored
   return shellExecuteOpen(target.wstring());
+}
+
+// Explorer lists its open windows through the shell automation object. The caller names the window,
+// because the launcher holds the foreground by the time an extension asks.
+std::optional<std::vector<fs::path>>
+WindowsAppDatabase::selectedFileBrowserItems(const QString &windowId) const {
+  bool parsed = false;
+  const auto handleValue = windowId.toULongLong(&parsed);
+  if (!parsed || handleValue == 0) return std::nullopt;
+
+  const HWND target = reinterpret_cast<HWND>(static_cast<quintptr>(handleValue));
+
+  ScopedCom com;
+
+  ComPtr<IShellWindows> windows;
+  if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&windows)))) {
+    return std::nullopt;
+  }
+
+  long count = 0;
+  if (FAILED(windows->get_Count(&count))) return std::nullopt;
+
+  for (long i = 0; i < count; ++i) {
+    VARIANT index{};
+    index.vt = VT_I4;
+    index.lVal = i;
+
+    ComPtr<IDispatch> dispatch;
+    if (FAILED(windows->Item(index, &dispatch)) || !dispatch) continue;
+
+    ComPtr<IWebBrowserApp> browser;
+    if (FAILED(dispatch.As(&browser))) continue;
+
+    SHANDLE_PTR handle = 0;
+    if (FAILED(browser->get_HWND(&handle))) continue;
+    if (reinterpret_cast<HWND>(handle) != target) continue;
+
+    ComPtr<IServiceProvider> provider;
+    if (FAILED(browser.As(&provider))) return std::nullopt;
+
+    ComPtr<IShellBrowser> shellBrowser;
+    if (FAILED(provider->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&shellBrowser))))
+      return std::nullopt;
+
+    ComPtr<IShellView> view;
+    if (FAILED(shellBrowser->QueryActiveShellView(&view))) return std::nullopt;
+
+    ComPtr<IFolderView2> folderView;
+    if (FAILED(view.As(&folderView))) return std::nullopt;
+
+    ComPtr<IShellItemArray> items;
+    if (FAILED(folderView->GetSelection(FALSE, &items)) || !items) return std::nullopt;
+
+    DWORD itemCount = 0;
+    if (FAILED(items->GetCount(&itemCount))) return std::nullopt;
+
+    std::vector<fs::path> paths;
+    paths.reserve(itemCount);
+
+    for (DWORD n = 0; n < itemCount; ++n) {
+      ComPtr<IShellItem> item;
+      if (FAILED(items->GetItemAt(n, &item))) continue;
+
+      PWSTR displayName = nullptr;
+      // a selected item with no path of its own, such as a library or This PC, is left out
+      if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &displayName))) continue;
+
+      paths.emplace_back(displayName);
+      CoTaskMemFree(displayName);
+    }
+
+    return paths;
+  }
+
+  return std::nullopt;
 }
 
 bool WindowsAppDatabase::openLocation(const AbstractApplication &app) const {

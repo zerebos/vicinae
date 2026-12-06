@@ -155,6 +155,18 @@ export const showInFileBrowser = async (
 	);
 };
 
+/**
+ * Paths of the items currently selected in the system file browser.
+ *
+ * Rejects when the file browser is not the active window, and on platforms where a selection
+ * cannot be read at all.
+ *
+ * @category System
+ */
+export const getSelectedFileBrowserItems = async (): Promise<string[]> => {
+	return getClient().Application.selectedFileBrowserItems();
+};
+
 export type DesktopNotificationOptions = {
 	/**
 	 * The title of the notification, usually shown at the very top.

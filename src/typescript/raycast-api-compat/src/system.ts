@@ -47,5 +47,7 @@ export const showInFinder = (path: PathLike) =>
 	vicinae.showInFileBrowser(path, { select: true });
 
 export const getSelectedFinderItems = async (): Promise<{ path: string }[]> => {
-	throw new Error("getSelectedFinderItems is not implemented");
+	const paths = await vicinae.getSelectedFileBrowserItems();
+
+	return paths.map((path) => ({ path }));
 };

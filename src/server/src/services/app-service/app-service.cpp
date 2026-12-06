@@ -115,6 +115,11 @@ bool AppService::showInFileBrowser(const std::filesystem::path &path, bool selec
   return m_provider->showInFileBrowser(path, select);
 }
 
+std::optional<std::vector<std::filesystem::path>>
+AppService::selectedFileBrowserItems(const QString &windowId) const {
+  return m_provider->selectedFileBrowserItems(windowId);
+}
+
 bool AppService::openLocation(const AbstractApplication &app) const { return m_provider->openLocation(app); }
 
 bool AppService::canUninstall(const AbstractApplication &app) const { return m_provider->canUninstall(app); }

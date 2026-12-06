@@ -284,6 +284,15 @@ public:
    */
   virtual bool showInFileBrowser(const std::filesystem::path &path, bool select) const = 0;
 
+  /**
+   * Paths selected in the file browser window with this id. Returns nothing when the window is not
+   * a file browser, and on platforms that cannot report a selection at all.
+   */
+  virtual std::optional<std::vector<std::filesystem::path>>
+  selectedFileBrowserItems(const QString &windowId) const {
+    return std::nullopt;
+  }
+
 signals:
   // The provider detected an out-of-band change to installed apps (e.g. a package install).
   void changed();

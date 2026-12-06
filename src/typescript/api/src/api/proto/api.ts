@@ -327,6 +327,10 @@ class ApplicationService {
 		return this.transport.request("Application/showInFileBrowser", { target, select});	
 	}
 
+	selectedFileBrowserItems(): Promise<string[]> {
+		return this.transport.request("Application/selectedFileBrowserItems", { });	
+	}
+
 	runInTerminal(opts: RunInTerminalPayload): Promise<boolean> {
 		return this.transport.request("Application/runInTerminal", { opts});	
 	}
